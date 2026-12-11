@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071b18">
+  <title>PAHU — Messaging</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <header class="brand">
+      <div><div class="logo"><span class="logo-mark">P</span> PAHU</div><div class="sub">Your conversations, your space</div></div>
+      <button class="iconbtn" id="newChat" aria-label="New chat">＋</button>
+    </header>
+    <div class="search"><input id="search" placeholder="Search chats..." aria-label="Search chats"></div>
+    <div class="tabs"><span class="tab active">All chats</span><button class="tab" id="aboutBtn">About</button></div>
+    <div class="chatlist" id="chatlist"></div>
+    <div class="notice">PAHU demo • Stored in this browser</div>
+  </aside>
+  <main class="main">
+    <div class="welcome" id="welcome"><div><div class="big">✉️</div><h2>Welcome to PAHU</h2><p>Choose a chat or press ＋ to create one. This is a front-end demo. Real online messaging needs a secure backend.</p></div></div>
+    <section class="chatview" id="chatview" hidden>
+      <header class="chatheader">
+        <button class="iconbtn mobileback" id="back" aria-label="Back">‹</button>
+        <div class="avatar" id="headAvatar">P</div>
+        <div class="details"><strong id="headName">Chat</strong><span class="sub">Demo conversation</span></div>
+        <button class="iconbtn callbtn" id="videoCall" title="Video call" aria-label="Video call">▣</button>
+        <button class="iconbtn" id="chatInfo" title="Chat info">⋮</button>
+      </header>
+      <div class="messages" id="messages"></div>
+      <div class="replybar" id="replybar"><span id="replytext">Replying…</span><button class="mini" id="cancelReply">✕</button></div>
+      <form class="composer" id="composer">
+        <label class="iconbtn attach" title="Attach file">＋<input type="file" id="fileInput" accept="image/*,video/*,.pdf,.txt,.doc,.docx"></label>
+        <button type="button" class="iconbtn" id="emojiBtn" title="Add emoji">☺</button>
+        <textarea id="messageInput" rows="1" placeholder="Type a message..." aria-label="Message"></textarea>
+        <button class="send" type="submit" aria-label="Send message">➤</button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<div class="modalback" id="callback">
+  <div class="modal callmodal">
+    <div class="big">📹</div><h3 id="callTitle">PAHU Video Call</h3>
+    <p class="sub" id="callStatus">Camera preview • Demo mode</p>
+    <video id="localVideo" autoplay muted playsinline></video>
+    <p class="sub">This tests your own camera only. Connecting two people requires WebRTC signaling and a calling server.</p>
+    <div class="modalactions"><button class="secondary" id="closeCall">Close</button><button class="primary" id="startCamera">Enable camera</button></div>
+  </div>
+</div>
+<div class="modalback" id="modalback">
+  <div class="modal"><h3>New chat</h3><label class="sub" for="chatName">Contact or group name</label><input id="chatName" maxlength="40" placeholder="e.g. Aman"><div class="modalactions"><button class="secondary" id="cancelModal">Cancel</button><button class="primary" id="createChat">Create</button></div></div>
+</div>
+</body>
+</html>
