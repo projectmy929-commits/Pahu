@@ -1,25 +1,47 @@
 # PAHU Messaging
 
-A responsive dark-green messaging-app front-end prototype.
+PAHU is a mobile-friendly messaging web app hosted on GitHub Pages and connected to its own Supabase project. PAHU's backend is separate from NEXORA.
+
+## Current frontend implementation
+
+- Email magic-link sign-in through Supabase Auth.
+- Profile creation and username lookup.
+- One-to-one conversation creation.
+- Conversation membership and text-message persistence in Supabase.
+- Realtime message subscription for the active conversation.
+- Mobile-responsive chat interface.
+
+## Backend tables used by the frontend
+
+The current client expects these public-schema tables:
+- `pahu_profiles`
+- `pahu_conversations`
+- `pahu_conversation_members`
+- `pahu_messages`
+
+Configure appropriate Row Level Security policies before using real accounts. Users should only be able to read conversations they belong to, and only send messages as themselves. Do not disable RLS to make the app appear to work.
+
+## Not yet implemented / not verified
+
+- SMS/phone-number OTP login.
+- Group creation and group administration.
+- Image, video and document uploads or media storage.
+- Voice/video calling between users.
+- End-to-end encryption.
+- Full account/profile management and cross-device media handling.
+
+A successful Pages deployment does not prove Supabase authentication, RLS policies or Realtime delivery are configured correctly. Test with two separate test accounts before treating messaging as production-ready. Do not use the current project for sensitive conversations until its access controls have been reviewed.
 
 ## Project files
-- `index.html` — page structure
-- `css/style.css` — responsive design
-- `js/app.js` — demo interactions
 
-## Demo features
-- Chat list and chat search
-- Create local demo chats
-- Send text messages
-- Reply, copy, forward and delete messages
-- Emoji button and file-name attachment demo
-- Video-call button with local camera preview
-- Mobile-friendly layout
+- `index.html` — page structure and authentication screen.
+- `app.js` — Supabase Auth, profile, conversation and realtime-message logic.
+- `style.css` — responsive interface styles.
 
 ## Run and publish
-Open `index.html` in a modern browser. For GitHub Pages, upload the contents of this folder so `index.html` is at the repository root. Then go to **Settings → Pages → Deploy from a branch → main → /(root) → Save**.
 
-## Important limitations
-This is a front-end prototype only. Messages are stored in the current browser using local storage and are not delivered to other users. File attachments currently show the selected filename; files are not uploaded. The video-call option currently tests the local camera only.
+Open the GitHub Pages site or serve the repository root with a static web server. The app requires internet access and a configured Supabase project.
 
-Real phone-number OTP login, unique usernames, custom profile-photo uploads, contacts, multi-user online messaging, cross-device sync, end-to-end encryption, and real person-to-person voice/video calls require a secure backend, database, authentication, file storage, and WebRTC signaling/relay services. Do not use this demo for private or sensitive conversations.
+## Security
+
+The browser uses a Supabase publishable key. This key is intended for client use; database security must be enforced with RLS. Never place a Supabase service-role key or other private credential in frontend files.
