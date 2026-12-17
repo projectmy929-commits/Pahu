@@ -1,97 +1,114 @@
-const STORAGE_KEY='pahu_demo_v1';
-const starterChats=[
- {id:'c1',name:'Aman',avatar:'A',messages:[{id:'m1',text:'Hey! PAHU kaisa lag raha hai?',mine:false,time:'09:40'}]},
- {id:'c2',name:'Family Group',avatar:'👨‍👩‍👧',messages:[{id:'m2',text:'Welcome to our group!',mine:false,time:'08:15'}]},
- {id:'c3',name:'Priya',avatar:'P',messages:[]}
-];
-let chats;try{chats=JSON.parse(localStorage.getItem(STORAGE_KEY))||starterChats}catch{chats=starterChats}
-let activeChatId=null,replyTarget=null,localStream=null;
-const el=id=>document.getElementById(id);
-function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(chats))}
-function escapeHTML(value){return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))}
-function activeChat(){return chats.find(chat=>chat.id===activeChatId)}
-function lastMessage(chat){const msg=chat.messages.at(-1);return msg?(msg.text||msg.file||'Attachment'):'No messages yet'}
-function renderChatList(){
- const query=el('search').value.toLowerCase();
- el('chatlist').innerHTML=chats.filter(c=>c.name.toLowerCase().includes(query)||lastMessage(c).toLowerCase().includes(query)).map(c=>`
- <div class="chatitem ${c.id===activeChatId?'selected':''}" data-chat-id="${c.id}">
-  <div class="avatar">${escapeHTML(c.avatar)}</div><div class="chatmeta">
-   <div class="chathead"><span class="chatname">${escapeHTML(c.name)}</span><span class="time">${c.messages.at(-1)?.time||''}</span></div>
-   <div class="preview">${escapeHTML(lastMessage(c))}</div>
-  </div>
- </div>`).join('')||'<p class="notice">No chats found</p>';
- document.querySelectorAll('[data-chat-id]').forEach(node=>node.addEventListener('click',()=>openChat(node.dataset.chatId)));
-}
-function openChat(id){
- activeChatId=id;const chat=activeChat();if(!chat)return;
- el('app').classList.add('chat-open');el('welcome').hidden=true;el('chatview').hidden=false;
- el('headName').textContent=chat.name;el('headAvatar').textContent=chat.avatar;
- renderChatList();renderMessages();
-}
-function renderMessages(){
- const chat=activeChat();if(!chat)return;
- el('messages').innerHTML='<div class="day">TODAY</div>'+chat.messages.map(m=>`
- <article class="msg ${m.mine?'mine':''}">
-  ${m.reply?`<div class="replyquote">${escapeHTML(m.reply)}</div>`:''}
-  ${m.file?`<div>📎 ${escapeHTML(m.file)}</div>`:''}
-  ${m.text?`<div>${escapeHTML(m.text).replace(/\\n/g,'<br>')}</div>`:''}
-  <div class="stamp">${m.time} ${m.mine?'✓✓':''}</div>
-  <div class="actions">
-   <button class="mini" data-action="reply" data-id="${m.id}">Reply</button>
-   <button class="mini" data-action="copy" data-id="${m.id}">Copy</button>
-   <button class="mini" data-action="forward" data-id="${m.id}">Forward</button>
-   <button class="mini" data-action="delete" data-id="${m.id}">Delete</button>
-  </div>
- </article>`).join('')||'<div class="notice">No messages yet. Say hello 👋</div>';
- el('messages').scrollTop=el('messages').scrollHeight;
- document.querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',()=>handleMessageAction(btn.dataset.action,btn.dataset.id)));
-}
-function clock(){return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
-function sendMessage(text,file=''){
- const chat=activeChat();if(!chat)return;
- chat.messages.push({id:'m'+Date.now(),text,file,mine:true,time:clock(),reply:replyTarget?.text||''});
- replyTarget=null;el('replybar').classList.remove('show');save();renderMessages();renderChatList();
-}
-function handleMessageAction(action,id){
- const chat=activeChat(),message=chat?.messages.find(m=>m.id===id);if(!message)return;
- if(action==='copy'){
-  const value=message.text||message.file||'';
-  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>alert('Message copied')).catch(()=>alert(value));
-  else alert(value);
+(() => {
+'use strict';
+const SUPABASE_URL = 'https://ayxttjxqptkhaqffkutx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Smo85sk4eGB0OFqRUFmlpA_qdMgzzku';
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let currentUser = null, currentProfile = null, activeConversation = null, activePeer = null, messageChannel = null, toastTimer = null;
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200)}
+function setStatus(message){$('authStatus').textContent=message}
+function shortName(name){return (name||'P').trim().charAt(0).toUpperCase()||'P'}
+function formatTime(value){return new Date(value).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+async function loadProfile(user, metadata={}){
+ let {data,error}=await client.from('pahu_profiles').select('*').eq('id',user.id).maybeSingle();
+ if(error) throw error;
+ if(!data){
+  const username=String(metadata.username||user.user_metadata?.username||'').trim();
+  const displayName=String(metadata.display_name||user.user_metadata?.display_name||'PAHU User').trim();
+  if(!/^[A-Za-z0-9_]{3,24}$/.test(username)) throw new Error('Your profile username is missing. Please sign out and sign in again with a valid username.');
+  const result=await client.from('pahu_profiles').insert({id:user.id,username,display_name:displayName}).select().single();
+  if(result.error) throw result.error;
+  data=result.data;
  }
- if(action==='reply'){replyTarget=message;el('replytext').textContent='Replying to: '+(message.text||message.file);el('replybar').classList.add('show');el('messageInput').focus()}
- if(action==='delete'&&confirm('Delete this message from this browser demo?')){chat.messages=chat.messages.filter(m=>m.id!==id);save();renderMessages();renderChatList()}
- if(action==='forward'){
-  const others=chats.filter(c=>c.id!==activeChatId);if(!others.length){alert('Create another chat first.');return}
-  const answer=prompt('Forward to: '+others.map(c=>c.name).join(', ')+'\\nType the exact chat name:');
-  const target=others.find(c=>c.name.toLowerCase()===String(answer||'').toLowerCase());
-  if(target){target.messages.push({id:'m'+Date.now(),text:message.text||'',file:message.file||'',mine:true,time:clock()});save();renderChatList();alert('Forwarded in this demo.')}
- }
+ currentProfile=data;$('myName').textContent=data.display_name;$('myHandle').textContent='@'+data.username;$('myAvatar').textContent=shortName(data.display_name);
 }
-el('composer').addEventListener('submit',event=>{event.preventDefault();const input=el('messageInput'),value=input.value.trim();if(value){sendMessage(value);input.value='';input.style.height='auto'}});
-el('messageInput').addEventListener('input',event=>{event.target.style.height='auto';event.target.style.height=Math.min(event.target.scrollHeight,120)+'px'});
-el('fileInput').addEventListener('change',event=>{const file=event.target.files[0];if(file){sendMessage('',file.name);event.target.value=''}});
-el('emojiBtn').addEventListener('click',()=>{el('messageInput').value+='😊';el('messageInput').focus()});
-el('cancelReply').addEventListener('click',()=>{replyTarget=null;el('replybar').classList.remove('show')});
-el('search').addEventListener('input',renderChatList);
-el('newChat').addEventListener('click',()=>{el('chatName').value='';el('modalback').classList.add('show');el('chatName').focus()});
-el('cancelModal').addEventListener('click',()=>el('modalback').classList.remove('show'));
-el('createChat').addEventListener('click',()=>{
- const name=el('chatName').value.trim();if(!name){alert('Enter a name');return}
- const chat={id:'c'+Date.now(),name,avatar:name[0].toUpperCase(),messages:[]};
- chats.unshift(chat);save();el('modalback').classList.remove('show');renderChatList();openChat(chat.id);
+async function showApp(user){
+ currentUser=user;$('authScreen').hidden=true;$('appScreen').hidden=false;
+ try{await loadProfile(user,user.user_metadata||{});await loadChats()}
+ catch(error){toast(error.message||'Could not load your profile');console.error(error)}
+}
+async function loadChats(){
+ const memberResult=await client.from('pahu_conversation_members').select('conversation_id').eq('user_id',currentUser.id);
+ if(memberResult.error) throw memberResult.error;
+ const ids=[...new Set((memberResult.data||[]).map(x=>x.conversation_id))];
+ if(!ids.length){$('chatList').innerHTML='<p class="muted empty">No chats yet. Find someone by username.</p>';return}
+ const convResult=await client.from('pahu_conversations').select('id,title,is_group,updated_at').in('id',ids).order('updated_at',{ascending:false});
+ if(convResult.error) throw convResult.error;
+ const convs=convResult.data||[];
+ const allMembers=await client.from('pahu_conversation_members').select('conversation_id,user_id').in('conversation_id',ids);
+ if(allMembers.error) throw allMembers.error;
+ const peerIds=[...new Set((allMembers.data||[]).map(x=>x.user_id).filter(id=>id!==currentUser.id))];
+ const profileResult=peerIds.length?await client.from('pahu_profiles').select('id,username,display_name').in('id',peerIds):{data:[],error:null};
+ if(profileResult.error) throw profileResult.error;
+ const profiles=new Map((profileResult.data||[]).map(p=>[p.id,p]));
+ const peersByConversation=new Map();
+ for(const member of allMembers.data||[]){if(member.user_id!==currentUser.id){peersByConversation.set(member.conversation_id,profiles.get(member.user_id));break}}
+ $('chatList').innerHTML=convs.map(c=>{
+  const peer=peersByConversation.get(c.id);const title=c.is_group?(c.title||'Group'):peer?.display_name||'Conversation';
+  return '<div class="chat-item '+(c.id===activeConversation?'active':'')+'" data-conversation="'+c.id+'"><div class="avatar">'+escapeHTML(shortName(title))+'</div><div class="chat-copy"><strong>'+escapeHTML(title)+'</strong><span>'+(peer?'@'+escapeHTML(peer.username):'Group chat')+'</span></div></div>'
+ }).join('')||'<p class="muted empty">No chats yet.</p>';
+ document.querySelectorAll('[data-conversation]').forEach(node=>node.addEventListener('click',()=>openConversation(node.dataset.conversation,peersByConversation.get(node.dataset.conversation))));
+}
+async function searchPeople(){
+ const username=$('userSearch').value.trim().replace(/^@/,'');
+ if(username.length<3){toast('Enter at least 3 username characters');return}
+ const {data,error}=await client.from('pahu_profiles').select('id,username,display_name').ilike('username',username).neq('id',currentUser.id).limit(8);
+ if(error){toast(error.message);return}
+ $('searchResults').innerHTML=(data||[]).map(p=>'<div class="person-result"><span><strong>'+escapeHTML(p.display_name)+'</strong><br><span class="muted">@'+escapeHTML(p.username)+'</span></span><button data-start-chat="'+p.id+'">Message</button></div>').join('')||'<p class="muted empty">No matching user found.</p>';
+ document.querySelectorAll('[data-start-chat]').forEach(btn=>btn.addEventListener('click',()=>startConversation(btn.dataset.startChat)));
+}
+async function startConversation(peerId){
+ try{
+  const {data:conversation,error}=await client.from('pahu_conversations').insert({created_by:currentUser.id,is_group:false}).select('id').single();
+  if(error) throw error;
+  const added=await client.from('pahu_conversation_members').insert([{conversation_id:conversation.id,user_id:currentUser.id,role:'owner'},{conversation_id:conversation.id,user_id:peerId,role:'member'}]);
+  if(added.error) throw added.error;
+  $('searchResults').innerHTML='';$('userSearch').value='';await loadChats();
+  const {data:peer}=await client.from('pahu_profiles').select('id,username,display_name').eq('id',peerId).single();
+  await openConversation(conversation.id,peer);
+ }catch(error){toast(error.message||'Could not start chat');console.error(error)}
+}
+async function openConversation(id,peer){
+ activeConversation=id;activePeer=peer||null;
+ $('welcome').hidden=true;$('chatPanel').hidden=false;$('appScreen').classList.add('chat-open');
+ $('peerName').textContent=peer?.display_name||'Conversation';$('peerHandle').textContent=peer?'@'+peer.username:'Group chat';$('peerAvatar').textContent=shortName(peer?.display_name||'P');
+ $('connectionState').textContent='Live chat';
+ await loadMessages();await loadChats();subscribeMessages(id);
+}
+async function loadMessages(){
+ const {data,error}=await client.from('pahu_messages').select('id,sender_id,body,created_at').eq('conversation_id',activeConversation).is('deleted_at',null).order('created_at',{ascending:true}).limit(300);
+ if(error){toast(error.message);return}
+ renderMessages(data||[]);
+}
+function renderMessages(rows){
+ $('messages').innerHTML=rows.map(m=>'<article class="bubble '+(m.sender_id===currentUser.id?'mine':'')+'"><div>'+escapeHTML(m.body)+'</div><div class="stamp">'+formatTime(m.created_at)+'</div></article>').join('')||'<p class="muted empty" style="text-align:center">No messages yet. Send the first one.</p>';
+ $('messages').scrollTop=$('messages').scrollHeight;
+}
+function subscribeMessages(id){
+ if(messageChannel)client.removeChannel(messageChannel);
+ messageChannel=client.channel('pahu-chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'pahu_messages',filter:'conversation_id=eq.'+id},payload=>{
+  const m=payload.new;
+  if(m.deleted_at)return;
+  const article=document.createElement('article');article.className='bubble '+(m.sender_id===currentUser.id?'mine':'');
+  const body=document.createElement('div');body.textContent=m.body;const stamp=document.createElement('div');stamp.className='stamp';stamp.textContent=formatTime(m.created_at);article.append(body,stamp);
+  if(!$('messages').querySelector('[data-message="'+m.id+'"]')){$('messages').append(article);$('messages').scrollTop=$('messages').scrollHeight}
+ }).subscribe(status=>{$('connectionState').textContent=status==='SUBSCRIBED'?'Live':'Reconnecting…'});
+}
+$('authForm').addEventListener('submit',async event=>{
+ event.preventDefault();const email=$('email').value.trim(),display_name=$('displayName').value.trim(),username=$('username').value.trim();
+ if(!/^[A-Za-z0-9_]{3,24}$/.test(username)){setStatus('Username must be 3–24 letters, numbers or underscores.');return}
+ setStatus('Sending secure sign-in link…');
+ const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:location.href, data:{display_name,username}}});
+ setStatus(error?error.message:'Check your email and open the PAHU sign-in link on this device.');
 });
-el('chatName').addEventListener('keydown',event=>{if(event.key==='Enter')el('createChat').click()});
-el('back').addEventListener('click',()=>el('app').classList.remove('chat-open'));
-el('chatInfo').addEventListener('click',()=>alert('PAHU demo: messages are stored only in this browser.'));
-el('aboutBtn').addEventListener('click',()=>alert('PAHU is an independent messaging app prototype.'));
-el('videoCall').addEventListener('click',()=>{el('callTitle').textContent='Video call with '+(activeChat()?.name||'contact');el('callStatus').textContent='Camera preview • Demo mode';el('callback').classList.add('show')});
-el('startCamera').addEventListener('click',async()=>{
- if(!navigator.mediaDevices?.getUserMedia){el('callStatus').textContent='Camera is unavailable. Open the site over HTTPS in a modern browser.';return}
- try{localStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});el('localVideo').srcObject=localStream;el('localVideo').style.display='block';el('callStatus').textContent='Camera and microphone enabled. Local preview only.';el('startCamera').textContent='Camera enabled'}
- catch(error){el('callStatus').textContent='Camera/microphone permission denied or device unavailable.'}
+$('searchBtn').addEventListener('click',searchPeople);$('userSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchPeople()}});
+$('messageForm').addEventListener('submit',async event=>{
+ event.preventDefault();const body=$('messageInput').value.trim();if(!body||!activeConversation)return;
+ $('messageInput').value='';const {error}=await client.from('pahu_messages').insert({conversation_id:activeConversation,sender_id:currentUser.id,body,message_type:'text'});
+ if(error){$('messageInput').value=body;toast(error.message)}
 });
-function closeCall(){if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null}el('localVideo').srcObject=null;el('localVideo').style.display='none';el('startCamera').textContent='Enable camera';el('callback').classList.remove('show')}
-el('closeCall').addEventListener('click',closeCall);
-el('callback').addEventListener('click',event=>{if(event.target===el('callback'))closeCall()});
-renderChatList();
+$('signOut').addEventListener('click',async()=>{if(messageChannel)await client.removeChannel(messageChannel);await client.auth.signOut();location.reload()});
+client.auth.onAuthStateChange((event,session)=>{if(session?.user&&$('appScreen').hidden){setTimeout(()=>showApp(session.user),0)}});
+client.auth.getSession().then(({data,error})=>{if(error){setStatus(error.message);return}if(data.session)showApp(data.session.user)});
+})();
