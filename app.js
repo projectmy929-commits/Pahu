@@ -60,13 +60,33 @@ async function searchPeople(){
 }
 async function startConversation(peerId){
  try{
-  const {data:conversation,error}=await client.from('pahu_conversations').insert({created_by:currentUser.id,is_group:false}).select('id').single();
-  if(error) throw error;
-  const added=await client.from('pahu_conversation_members').insert([{conversation_id:conversation.id,user_id:currentUser.id,role:'owner'},{conversation_id:conversation.id,user_id:peerId,role:'member'}]);
-  if(added.error) throw added.error;
+  // Reuse an existing one-to-one conversation instead of creating duplicates.
+  const mine=await client.from('pahu_conversation_members').select('conversation_id').eq('user_id',currentUser.id);
+  if(mine.error) throw mine.error;
+  const ids=[...new Set((mine.data||[]).map(row=>row.conversation_id))];
+  let existingId=null;
+  if(ids.length){
+   const shared=await client.from('pahu_conversation_members').select('conversation_id,user_id').in('conversation_id',ids).in('user_id',[currentUser.id,peerId]);
+   if(shared.error) throw shared.error;
+   const grouped=new Map();
+   for(const row of shared.data||[]){
+    if(!grouped.has(row.conversation_id))grouped.set(row.conversation_id,new Set());
+    grouped.get(row.conversation_id).add(row.user_id);
+   }
+   existingId=[...grouped.entries()].find(([id,members])=>members.size===2&&members.has(currentUser.id)&&members.has(peerId))?.[0]||null;
+  }
+  const {data:peer,error:peerError}=await client.from('pahu_profiles').select('id,username,display_name').eq('id',peerId).single();
+  if(peerError) throw peerError;
+  let conversationId=existingId;
+  if(!conversationId){
+   const {data:conversation,error}=await client.from('pahu_conversations').insert({created_by:currentUser.id,is_group:false}).select('id').single();
+   if(error) throw error;
+   const added=await client.from('pahu_conversation_members').insert([{conversation_id:conversation.id,user_id:currentUser.id,role:'owner'},{conversation_id:conversation.id,user_id:peerId,role:'member'}]);
+   if(added.error) throw added.error;
+   conversationId=conversation.id;
+  }
   $('searchResults').innerHTML='';$('userSearch').value='';await loadChats();
-  const {data:peer}=await client.from('pahu_profiles').select('id,username,display_name').eq('id',peerId).single();
-  await openConversation(conversation.id,peer);
+  await openConversation(conversationId,peer);
  }catch(error){toast(error.message||'Could not start chat');console.error(error)}
 }
 async function openConversation(id,peer){
