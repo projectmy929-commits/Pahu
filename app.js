@@ -97,23 +97,34 @@ function subscribeMessages(id){
 }
 const sendButton=$('authForm').querySelector('button[type="submit"]');
 const cooldownKey=email=>'pahu-email-cooldown:'+email.toLowerCase();
+const projectCooldownKey='pahu-project-email-cooldown';
 function applyCooldown(until){
  const remaining=Math.max(0,until-Date.now());
  sendButton.disabled=remaining>0;
  sendButton.textContent=remaining>0?'Wait '+Math.ceil(remaining/1000)+'s':'Send sign-in link';
  if(remaining>0){setTimeout(()=>applyCooldown(until),Math.min(remaining,1000))}
 }
+function currentEmailCooldown(email){
+ return Math.max(Number(localStorage.getItem(projectCooldownKey)||0),Number(localStorage.getItem(cooldownKey(email))||0));
+}
+$('email').addEventListener('input',()=>{
+ const until=currentEmailCooldown($('email').value.trim());
+ if(until>Date.now())applyCooldown(until);
+});
 $('authForm').addEventListener('submit',async event=>{
  event.preventDefault();
  const email=$('email').value.trim(),display_name=$('displayName').value.trim(),username=$('username').value.trim();
  if(!/^[A-Za-z0-9_]{3,24}$/.test(username)){setStatus('Username must be 3–24 letters, numbers or underscores.');return}
- const savedUntil=Number(localStorage.getItem(cooldownKey(email))||0);
- if(savedUntil>Date.now()){applyCooldown(savedUntil);setStatus('Please wait before requesting another email.');return}
+ const savedUntil=currentEmailCooldown(email);
+ if(savedUntil>Date.now()){applyCooldown(savedUntil);setStatus('PAHU email sending is temporarily paused. Please wait for the timer.');return}
  sendButton.disabled=true;setStatus('Sending secure sign-in link…');
  const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:'https://projectmy929-commits.github.io/Pahu/',data:{display_name,username}}});
- const until=Date.now()+(error?(error.status===429?60*60*1000:60*1000):60*1000);
- localStorage.setItem(cooldownKey(email),String(until));applyCooldown(until);
- if(error){setStatus(error.status===429?'Email limit reached. Wait before trying again; the current email service has a sending limit.':error.message)}
+ const rateLimited=!!(error&&(error.status===429||error.code==='over_email_send_rate_limit'||/email rate limit exceeded/i.test(error.message||'')));
+ const until=Date.now()+(rateLimited?60*60*1000:60*1000);
+ localStorage.setItem(projectCooldownKey,String(until));
+ localStorage.setItem(cooldownKey(email),String(until));
+ applyCooldown(until);
+ if(error){setStatus(rateLimited?'PAHU email limit reached. This project has a shared sending limit. Try again after the timer, or configure custom SMTP.':error.message)}
  else{setStatus('Sign-in email sent. Check your inbox and use the newest link only once.')}
 });
 const authHash=new URLSearchParams(location.hash.replace(/^#/,''));
