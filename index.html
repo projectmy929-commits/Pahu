@@ -1,58 +1,50 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071b18">
-  <title>PAHU — Messaging</title>
-  <link rel="stylesheet" href="css/style.css">
-  <script src="js/app.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b211d">
+<title>PAHU — Private Messaging</title>
+<link rel="stylesheet" href="./style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./app.js" defer></script>
 </head>
 <body>
-<div class="app" id="app">
-  <aside class="sidebar">
-    <header class="brand">
-      <div><div class="logo"><span class="logo-mark">P</span> PAHU</div><div class="sub">Your conversations, your space</div></div>
-      <button class="iconbtn" id="newChat" aria-label="New chat">＋</button>
-    </header>
-    <div class="search"><input id="search" placeholder="Search chats..." aria-label="Search chats"></div>
-    <div class="tabs"><span class="tab active">All chats</span><button class="tab" id="aboutBtn">About</button></div>
-    <div class="chatlist" id="chatlist"></div>
-    <div class="notice">PAHU demo • Stored in this browser</div>
-  </aside>
-  <main class="main">
-    <div class="welcome" id="welcome"><div><div class="big">✉️</div><h2>Welcome to PAHU</h2><p>Choose a chat or press ＋ to create one. This is a front-end demo. Real online messaging needs a secure backend.</p></div></div>
-    <section class="chatview" id="chatview" hidden>
-      <header class="chatheader">
-        <button class="iconbtn mobileback" id="back" aria-label="Back">‹</button>
-        <div class="avatar" id="headAvatar">P</div>
-        <div class="details"><strong id="headName">Chat</strong><span class="sub">Demo conversation</span></div>
-        <button class="iconbtn callbtn" id="videoCall" title="Video call" aria-label="Video call">▣</button>
-        <button class="iconbtn" id="chatInfo" title="Chat info">⋮</button>
-      </header>
-      <div class="messages" id="messages"></div>
-      <div class="replybar" id="replybar"><span id="replytext">Replying…</span><button class="mini" id="cancelReply">✕</button></div>
-      <form class="composer" id="composer">
-        <label class="iconbtn attach" title="Attach file">＋<input type="file" id="fileInput" accept="image/*,video/*,.pdf,.txt,.doc,.docx"></label>
-        <button type="button" class="iconbtn" id="emojiBtn" title="Add emoji">☺</button>
-        <textarea id="messageInput" rows="1" placeholder="Type a message..." aria-label="Message"></textarea>
-        <button class="send" type="submit" aria-label="Send message">➤</button>
+<div class="shell">
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark">P</div><p class="eyebrow">YOUR SPACE TO CONNECT</p>
+      <h1>Welcome to PAHU</h1><p class="muted">Sign in with your email. We'll send you a secure sign-in link.</p>
+      <form id="authForm">
+        <label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label>Your name<input id="displayName" maxlength="40" required placeholder="Your display name"></label>
+        <label>Username<input id="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" required placeholder="e.g. hariom_07"></label>
+        <button class="primary full" type="submit">Send sign-in link</button>
       </form>
-    </section>
-  </main>
+      <p id="authStatus" class="status" aria-live="polite">No password needed.</p>
+      <p class="tiny">By continuing, you agree to use PAHU respectfully. Never share your sign-in link.</p>
+    </div>
+  </section>
+  <section id="appScreen" class="app" hidden>
+    <aside class="sidebar">
+      <header class="side-head"><div><div class="brand"><span class="brand-mark small">P</span> PAHU</div><p class="muted tiny">Messages that matter</p></div><button id="signOut" class="icon-btn" title="Sign out">↪</button></header>
+      <div class="me"><div class="avatar" id="myAvatar">P</div><div class="me-copy"><strong id="myName">PAHU User</strong><span id="myHandle" class="muted tiny">@username</span></div></div>
+      <div class="search-wrap"><input id="userSearch" placeholder="Find people by username"><button id="searchBtn" class="primary">Find</button></div>
+      <div id="searchResults" class="search-results"></div>
+      <div class="section-title">YOUR CHATS</div>
+      <div id="chatList" class="chat-list"><p class="muted empty">Loading chats…</p></div>
+      <p class="side-foot">PAHU • Early access</p>
+    </aside>
+    <main class="main">
+      <div id="welcome" class="welcome"><div class="welcome-icon">✉</div><h2>Your conversations start here</h2><p class="muted">Search for someone's username to start a private chat.</p></div>
+      <section id="chatPanel" class="chat-panel" hidden>
+        <header class="chat-head"><div class="avatar" id="peerAvatar">P</div><div class="peer"><strong id="peerName">Contact</strong><span id="peerHandle" class="muted tiny">@username</span></div><span id="connectionState" class="connection">Connecting…</span></header>
+        <div id="messages" class="messages"></div>
+        <form id="messageForm" class="composer"><input id="messageInput" maxlength="10000" autocomplete="off" placeholder="Write a message…" required><button class="send-btn" type="submit" aria-label="Send">➤</button></form>
+      </section>
+    </main>
+  </section>
 </div>
-
-<div class="modalback" id="callback">
-  <div class="modal callmodal">
-    <div class="big">📹</div><h3 id="callTitle">PAHU Video Call</h3>
-    <p class="sub" id="callStatus">Camera preview • Demo mode</p>
-    <video id="localVideo" autoplay muted playsinline></video>
-    <p class="sub">This tests your own camera only. Connecting two people requires WebRTC signaling and a calling server.</p>
-    <div class="modalactions"><button class="secondary" id="closeCall">Close</button><button class="primary" id="startCamera">Enable camera</button></div>
-  </div>
-</div>
-<div class="modalback" id="modalback">
-  <div class="modal"><h3>New chat</h3><label class="sub" for="chatName">Contact or group name</label><input id="chatName" maxlength="40" placeholder="e.g. Aman"><div class="modalactions"><button class="secondary" id="cancelModal">Cancel</button><button class="primary" id="createChat">Create</button></div></div>
-</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
