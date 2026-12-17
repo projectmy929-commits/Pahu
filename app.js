@@ -99,7 +99,7 @@ $('authForm').addEventListener('submit',async event=>{
  event.preventDefault();const email=$('email').value.trim(),display_name=$('displayName').value.trim(),username=$('username').value.trim();
  if(!/^[A-Za-z0-9_]{3,24}$/.test(username)){setStatus('Username must be 3–24 letters, numbers or underscores.');return}
  setStatus('Sending secure sign-in link…');
- const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:location.href, data:{display_name,username}}});
+ const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:'https://projectmy929-commits.github.io/Pahu/', data:{display_name,username}}});
  setStatus(error?error.message:'Check your email and open the PAHU sign-in link on this device.');
 });
 $('searchBtn').addEventListener('click',searchPeople);$('userSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchPeople()}});
