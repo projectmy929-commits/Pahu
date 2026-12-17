@@ -43,7 +43,7 @@ async function loadChats(){
  if(profileResult.error) throw profileResult.error;
  const profiles=new Map((profileResult.data||[]).map(p=>[p.id,p]));
  const peersByConversation=new Map();
- for(const member of allMembers.data||[]){if(member.user_id!==currentUser.id){peersByConversation.set(member.conversation_id,profiles.get(member.user_id));break}}
+ for(const member of allMembers.data||[]){if(member.user_id!==currentUser.id && !peersByConversation.has(member.conversation_id)){peersByConversation.set(member.conversation_id,profiles.get(member.user_id))}}
  $('chatList').innerHTML=convs.map(c=>{
   const peer=peersByConversation.get(c.id);const title=c.is_group?(c.title||'Group'):peer?.display_name||'Conversation';
   return '<div class="chat-item '+(c.id===activeConversation?'active':'')+'" data-conversation="'+c.id+'"><div class="avatar">'+escapeHTML(shortName(title))+'</div><div class="chat-copy"><strong>'+escapeHTML(title)+'</strong><span>'+(peer?'@'+escapeHTML(peer.username):'Group chat')+'</span></div></div>'
@@ -90,7 +90,7 @@ function subscribeMessages(id){
  messageChannel=client.channel('pahu-chat-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'pahu_messages',filter:'conversation_id=eq.'+id},payload=>{
   const m=payload.new;
   if(m.deleted_at)return;
-  const article=document.createElement('article');article.className='bubble '+(m.sender_id===currentUser.id?'mine':'');
+  const article=document.createElement('article');article.dataset.message=m.id;article.className='bubble '+(m.sender_id===currentUser.id?'mine':'');
   const body=document.createElement('div');body.textContent=m.body;const stamp=document.createElement('div');stamp.className='stamp';stamp.textContent=formatTime(m.created_at);article.append(body,stamp);
   if(!$('messages').querySelector('[data-message="'+m.id+'"]')){$('messages').append(article);$('messages').scrollTop=$('messages').scrollHeight}
  }).subscribe(status=>{$('connectionState').textContent=status==='SUBSCRIBED'?'Live':'Reconnecting…'});
