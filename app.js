@@ -95,13 +95,29 @@ function subscribeMessages(id){
   if(!$('messages').querySelector('[data-message="'+m.id+'"]')){$('messages').append(article);$('messages').scrollTop=$('messages').scrollHeight}
  }).subscribe(status=>{$('connectionState').textContent=status==='SUBSCRIBED'?'Live':'Reconnecting…'});
 }
+const sendButton=$('authForm').querySelector('button[type="submit"]');
+const cooldownKey=email=>'pahu-email-cooldown:'+email.toLowerCase();
+function applyCooldown(until){
+ const remaining=Math.max(0,until-Date.now());
+ sendButton.disabled=remaining>0;
+ sendButton.textContent=remaining>0?'Wait '+Math.ceil(remaining/1000)+'s':'Send sign-in link';
+ if(remaining>0){setTimeout(()=>applyCooldown(until),Math.min(remaining,1000))}
+}
 $('authForm').addEventListener('submit',async event=>{
- event.preventDefault();const email=$('email').value.trim(),display_name=$('displayName').value.trim(),username=$('username').value.trim();
+ event.preventDefault();
+ const email=$('email').value.trim(),display_name=$('displayName').value.trim(),username=$('username').value.trim();
  if(!/^[A-Za-z0-9_]{3,24}$/.test(username)){setStatus('Username must be 3–24 letters, numbers or underscores.');return}
- setStatus('Sending secure sign-in link…');
- const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:'https://projectmy929-commits.github.io/Pahu/', data:{display_name,username}}});
- setStatus(error?error.message:'Check your email and open the PAHU sign-in link on this device.');
+ const savedUntil=Number(localStorage.getItem(cooldownKey(email))||0);
+ if(savedUntil>Date.now()){applyCooldown(savedUntil);setStatus('Please wait before requesting another email.');return}
+ sendButton.disabled=true;setStatus('Sending secure sign-in link…');
+ const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:'https://projectmy929-commits.github.io/Pahu/',data:{display_name,username}}});
+ const until=Date.now()+(error?(error.status===429?60*60*1000:60*1000):60*1000);
+ localStorage.setItem(cooldownKey(email),String(until));applyCooldown(until);
+ if(error){setStatus(error.status===429?'Email limit reached. Wait before trying again; the current email service has a sending limit.':error.message)}
+ else{setStatus('Sign-in email sent. Check your inbox and use the newest link only once.')}
 });
+const authHash=new URLSearchParams(location.hash.replace(/^#/,''));
+if(authHash.get('error'))setStatus('Sign-in link expired or invalid. Return to PAHU and request a fresh link after the cooldown.');
 $('searchBtn').addEventListener('click',searchPeople);$('userSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchPeople()}});
 $('messageForm').addEventListener('submit',async event=>{
  event.preventDefault();const body=$('messageInput').value.trim();if(!body||!activeConversation)return;
