@@ -1,0 +1,39 @@
+name: PAHU StudyAI Android APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'studyai-source.tar.xz.b64'
+      - '.github/workflows/pahu-studyai-apk.yml'
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Restore StudyAI source
+        run: |
+          mkdir -p studyai
+          base64 -d studyai-source.tar.xz.b64 | xz -dc | tar -xf - --strip-components=1 -C studyai
+      - name: Generate Android project
+        run: flutter create --platforms=android --project-name pahu_studyai .
+        working-directory: studyai
+      - name: Add internet permission
+        run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' android/app/src/main/AndroidManifest.xml
+        working-directory: studyai
+      - name: Install dependencies
+        run: flutter pub get
+        working-directory: studyai
+      - name: Build release APK
+        run: flutter build apk --release --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }} --dart-define=SUPABASE_ANON_KEY=${{ vars.SUPABASE_ANON_KEY }} --dart-define=API_URL=${{ vars.API_URL }}
+        working-directory: studyai
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pahu-studyai-apk
+          path: studyai/build/app/outputs/flutter-apk/app-release.apk
