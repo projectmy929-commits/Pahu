@@ -45,3 +45,15 @@ Open the GitHub Pages site or serve the repository root with a static web server
 ## Security
 
 The browser uses a Supabase publishable key. This key is intended for client use; database security must be enforced with RLS. Never place a Supabase service-role key or other private credential in frontend files.
+
+
+## PAHU StudyAI (Android module)
+
+The repository now also contains **PAHU StudyAI**, a separate Flutter-based study companion. It does not replace the existing PAHU messaging website.
+
+- Source archive: `studyai-source.tar.xz.b64` (the Android build workflow restores it into the `studyai/` directory).
+- Features: student dashboard, local notes, Maths/FEEE starter quizzes, study planner, optional Supabase email authentication, and optional AI tutor backend.
+- Build an APK: open **Actions → PAHU StudyAI Android APK → Run workflow**. Download the `pahu-studyai-apk` artifact from the completed run.
+- Configure optional repository Actions variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `API_URL`.
+
+The APK is not considered verified until the GitHub Actions build completes successfully. The included question bank is a starter set; review authentication, backend security and privacy requirements before public release.
