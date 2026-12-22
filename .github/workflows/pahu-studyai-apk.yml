@@ -5,6 +5,8 @@ on:
     paths:
       - 'studyai-source.tar.xz.b64'
       - '.github/workflows/pahu-studyai-apk.yml'
+permissions:
+  contents: write
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -21,11 +23,23 @@ jobs:
         run: |
           mkdir -p studyai
           base64 -d studyai-source.tar.xz.b64 | xz -dc | tar -xf - --strip-components=1 -C studyai
+      - name: Commit expanded StudyAI source to PAHU
+        run: |
+          git add studyai
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Add PAHU StudyAI Flutter source"
+            git push
+          fi
       - name: Generate Android project
         run: flutter create --platforms=android --project-name pahu_studyai .
         working-directory: studyai
       - name: Add internet permission
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' android/app/src/main/AndroidManifest.xml
+        working-directory: studyai
+      - name: Set Android app label
+        run: sed -i 's/android:label="pahu_studyai"/android:label="PAHU StudyAI"/' android/app/src/main/AndroidManifest.xml
         working-directory: studyai
       - name: Install dependencies
         run: flutter pub get
